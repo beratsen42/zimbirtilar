@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attitude Indicator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, cockpit at night.
+   IDEA: a glass-cockpit primary flight display (PFD) on the panel.
+   PICTURE: the live attitude ball with heading tape, filling the first screen.
+   COLOUR and TYPE: panel black, sky blue, earth brown, symbol yellow, magenta index; B612 (the Airbus cockpit font).
+   LAYOUT: modest title, instrument, readouts, then controls in one calm column. */
+:root{color-scheme:dark;--bg:#0b0d0f;--panel:#15181b;--edge:#2a2f34;--ink:#e9edf0;--dim:#8f99a3;--yel:#ffd400;--mag:#ff4fd8;--sky:#2a7fd0;--gnd:#8a5a2b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 B612,system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:18px max(4vw,14px) 40px}
+.back{display:inline-flex;align-items:center;min-height:44px;color:var(--dim);text-decoration:none;font-size:14px}
+.back:hover{color:var(--ink)}
+h1{font-size:22px;line-height:1.1;margin:0 0 4px;font-weight:700}
+.sub{color:var(--dim);font-size:14px;margin:0 0 14px}
+.bezel{background:var(--panel);border:1px solid var(--edge);border-radius:18px;padding:10px;box-shadow:inset 0 1px 0 #ffffff10,0 12px 30px #0008}
+canvas{display:block;width:100%;aspect-ratio:1/1.12;touch-action:none;border-radius:10px;background:#000;cursor:grab}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.read div{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:8px 10px}
+.read span{display:block;font-size:13px;color:var(--dim)}
+.read b{font:700 22px/1.2 "B612 Mono",ui-monospace,monospace;white-space:nowrap}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--edge);background:#1f2428;color:var(--ink);cursor:pointer}
+button.on{background:var(--yel);color:#111;border-color:var(--yel)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--mag);outline-offset:2px}
+.sl{display:grid;grid-template-columns:4.2em minmax(0,1fr) 3.6em;align-items:center;gap:10px;min-height:44px}
+.sl label{color:var(--dim);font-size:15px}
+.sl output{font:700 15px "B612 Mono",monospace;text-align:right;white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--yel);background:transparent}
+#msg{font-size:14px;color:var(--dim);min-height:1.5em;margin:0 0 6px}
+#msg.warn{color:#ffb347}
+details{margin-top:16px;color:var(--dim);font-size:14px}
+summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="../">← Zımbırtılar</a>
+<h1>Attitude indicator</h1>
+<p class="sub">Pitch, roll and yaw. Tilt your phone, drag the display, or use the sliders.</p>
+
+<div class="bezel"><canvas id="pfd" aria-label="Primary flight display showing pitch, roll and heading"></canvas></div>
+
+<div class="read">
+  <div><span>Pitch</span><b id="rP">0.0°</b></div>
+  <div><span>Roll</span><b id="rR">0.0°</b></div>
+  <div><span>Heading</span><b id="rY">000°</b></div>
+</div>
+
+<p id="msg">Manual mode.</p>
+<div class="btns">
+  <button id="bPlane">Plane mode (gyro)</button>
+  <button id="bSens">Use phone tilt</button>
+  <button id="bZero">Set level</button>
+  <button id="bDemo">Demo flight</button>
+  <button id="bReset">Reset</button>
+</div>
+
+<div class="sl"><label for="sP">Pitch</label><input id="sP" type="range" min="-90" max="90" step="0.5" value="0"><output id="oP">0°</output></div>
+<div class="sl"><label for="sR">Roll</label><input id="sR" type="range" min="-180" max="180" step="0.5" value="0"><output id="oR">0°</output></div>
+<div class="sl"><label for="sY">Yaw</label><input id="sY" type="range" min="0" max="359" step="1" value="0"><output id="oY">0°</output></div>
+
+<details>
+<summary>How to read it</summary>
+<p>The yellow symbol is your aircraft. It never moves. The horizon moves around it. Blue above the line is sky. Brown is ground.</p>
+<p>Pitch: ladder lines every 2.5°, numbers every 10°. Roll: the magenta pointer on the top arc shows bank, with marks at 10, 20, 30, 45 and 60°. Yaw: the tape on top shows heading in degrees.</p>
+<p>Plane mode: lay the phone flat on the tray table, top toward the nose. Tap Plane mode, then Set level while the plane flies straight and level. It reads the gyroscope, like a real attitude indicator, so it shows true banks and climbs. Gyros drift a few degrees per minute. Tap Set level again when the plane is level. Heading is relative to where you started, not magnetic north.</p>
+<p>Why not tilt mode in flight? In a smooth banked turn, gravity plus turning force still feels straight down to the phone. Tilt mode shows level. Takeoff acceleration also looks like a steep climb. Pilots get the same illusions without instruments.</p>
+<p>Phone tilt: hold the phone at a normal reading angle, tap Set level, then tilt. Top away is nose down. Right edge down is right bank. Turning your body changes heading.</p>
+</details>
+</main>
+
+<script>
+{
+const cv=document.getElementById('pfd'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const S={p:0,r:0,y:0};          // shown state
+const T={p:0,r:0,y:0};          // target state
+let mode='manual',zero={b:0,g:0,a:0},raw=null,demoT=0,W=0,H=0,dpr=1;
+
+const wrap360=a=>((a%360)+360)%360;
+const wrap180=a=>{a=wrap360(a);return a>180?a-360:a};
+const angDiff=(a,b)=>wrap180(a-b);
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+
+function size(){
+  dpr=window.devicePixelRatio||1;
+  W=cv.clientWidth;H=cv.clientHeight;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+}
+const ro=new ResizeObserver(size);ro.observe(cv);
+
+function draw(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  const tapeH=Math.round(H*0.11);
+  const top=tapeH+8, aH=H-top-6, aW=W-12;
+  const cx=W/2, cy=top+aH/2;
+  const R=Math.min(aW,aH)/2;
+  const ppd=R/24;                 // pixels per degree of pitch
+  const f=Math.max(11,Math.round(R*0.075));
+
+  // ---- attitude sphere ----
+  ctx.save();
+  ctx.beginPath();ctx.roundRect(cx-aW/2,top,aW,aH,10);ctx.clip();
+  ctx.translate(cx,cy);ctx.rotate(-S.r*Math.PI/180);ctx.translate(0,S.p*ppd);
+  const big=Math.max(W,H)*3;
+  let g=ctx.createLinearGradient(0,-R*1.6,0,0);g.addColorStop(0,'#0f4f93');g.addColorStop(1,'#3b93e6');
+  ctx.fillStyle=g;ctx.fillRect(-big,-big,big*2,big);
+  g=ctx.createLinearGradient(0,0,0,R*1.6);g.addColorStop(0,'#9a6531');g.addColorStop(1,'#5a3712');
+  ctx.fillStyle=g;ctx.fillRect(-big,0,big*2,big);
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(-big,0);ctx.lineTo(big,0);ctx.stroke();
+  // pitch ladder
+  ctx.font=`700 ${f}px "B612 Mono",monospace`;ctx.fillStyle='#fff';ctx.textBaseline='middle';
+  ctx.lineWidth=1.6;
+  for(let d=-90;d<=90;d+=2.5){
+    if(d===0)continue;
+    if(Math.abs(d-S.p)>30)continue;
+    const y=-d*ppd, ten=d%10===0, five=d%5===0;
+    const w=ten?R*0.42:five?R*0.2:R*0.09;
+    ctx.beginPath();ctx.moveTo(-w/2,y);ctx.lineTo(w/2,y);ctx.stroke();
+    if(ten){
+      const t=String(Math.abs(d));
+      ctx.textAlign='right';ctx.fillText(t,-w/2-6,y);
+      ctx.textAlign='left';ctx.fillText(t,w/2+6,y);
+    }
+  }
+  ctx.restore();
+
+  // ---- roll scale (fixed) ----
+  ctx.save();ctx.translate(cx,cy);
+  const rr=R*0.86;
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(0,0,rr,(-90-60)*Math.PI/180,(-90+60)*Math.PI/180);ctx.stroke();
+  for(const a of [-60,-45,-30,-20,-10,10,20,30,45,60]){
+    const L=(Math.abs(a)===30||Math.abs(a)===60)?R*0.1:R*0.055;
+    const t=(a-90)*Math.PI/180;
+    ctx.beginPath();ctx.moveTo(Math.cos(t)*rr,Math.sin(t)*rr);ctx.lineTo(Math.cos(t)*(rr+L),Math.sin(t)*(rr+L));ctx.stroke();
+  }
+  // zero index (fixed, top)
+  ctx.fillStyle='#fff';
+  ctx.beginPath();ctx.moveTo(0,-rr-2);ctx.lineTo(-R*0.045,-rr-R*0.09);ctx.lineTo(R*0.045,-rr-R*0.09);ctx.closePath();ctx.fill();
+  // moving bank pointer
+  ctx.rotate(-S.r*Math.PI/180);
+  ctx.fillStyle='#ff4fd8';ctx.strokeStyle='#000';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(0,-rr+2);ctx.lineTo(-R*0.05,-rr+R*0.1);ctx.lineTo(R*0.05,-rr+R*0.1);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.restore();
+
+  // ---- aircraft symbol (fixed) ----
+  ctx.save();ctx.translate(cx,cy);
+  ctx.fillStyle='#ffd400';ctx.strokeStyle='#000';ctx.lineWidth=2;
+  const ww=R*0.36,wt=R*0.045,gap=R*0.14;
+  for(const s of [-1,1]){
+    ctx.beginPath();
+    ctx.moveTo(s*gap,-wt/2);ctx.lineTo(s*(gap+ww),-wt/2);ctx.lineTo(s*(gap+ww),wt/2);
+    ctx.lineTo(s*(gap+wt),wt/2);ctx.lineTo(s*(gap+wt),wt*2.4);ctx.lineTo(s*gap,wt*2.4);ctx.closePath();
+    ctx.fill();ctx.stroke();
+  }
+  ctx.beginPath();ctx.rect(-wt*0.7,-wt*0.7,wt*1.4,wt*1.4);ctx.fill();ctx.stroke();
+  ctx.restore();
+
+  // ---- heading tape ----
+  ctx.save();
+  ctx.beginPath();ctx.roundRect(6,4,W-12,tapeH,8);ctx.fillStyle='#1b2024';ctx.fill();ctx.clip();
+  const pph=(W-12)/70;            // pixels per degree of heading (±35° visible)
+  ctx.strokeStyle='#fff';ctx.fillStyle='#fff';ctx.lineWidth=1.5;ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  ctx.font=`700 ${f}px "B612 Mono",monospace`;
+  const base=4+tapeH;
+  for(let d=Math.floor(S.y-40);d<=S.y+40;d++){
+    if(d%5)continue;
+    const x=cx+(d-S.y)*pph, h=wrap360(d);
+    const L=h%10===0?tapeH*0.3:tapeH*0.16;
+    ctx.beginPath();ctx.moveTo(x,base);ctx.lineTo(x,base-L);ctx.stroke();
+    if(h%30===0){
+      const lab={0:'N',90:'E',180:'S',270:'W'}[h]??String(h/10);
+      ctx.fillText(lab,x,base-tapeH*0.42);
+    }
+  }
+  ctx.restore();
+  // heading box
+  const bw=f*3.4,bh=tapeH*0.62;
+  ctx.fillStyle='#000';ctx.strokeStyle='#ffd400';ctx.lineWidth=2;
+  ctx.beginPath();ctx.roundRect(cx-bw/2,6,bw,bh,4);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#ffd400';ctx.font=`700 ${f*1.1}px "B612 Mono",monospace`;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(String(Math.round(wrap360(S.y))%360).padStart(3,'0'),cx,6+bh/2+1);
+  ctx.beginPath();ctx.moveTo(cx,4+tapeH);ctx.lineTo(cx-6,4+tapeH-8);ctx.lineTo(cx+6,4+tapeH-8);ctx.closePath();ctx.fill();
+}
+
+function readouts(){
+  $('rP').textContent=(S.p>=0?'+':'')+S.p.toFixed(1)+'°';
+  $('rR').textContent=(S.r>0?'R ':S.r<0?'L ':'')+Math.abs(S.r).toFixed(1)+'°';
+  $('rY').textContent=String(Math.round(wrap360(S.y))%360).padStart(3,'0')+'°';
+}
+function syncSliders(){
+  $('sP').value=T.p;$('oP').textContent=Math.round(T.p)+'°';
+  $('sR').value=wrap180(T.r);$('oR').textContent=Math.round(wrap180(T.r))+'°';
+  $('sY').value=Math.round(wrap360(T.y))%360;$('oY').textContent=Math.round(wrap360(T.y))%360+'°';
+}
+
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(mode==='demo'){
+    demoT+=dt;
+    T.r=28*Math.sin(demoT*0.35)+6*Math.sin(demoT*1.3);
+    T.p=8*Math.sin(demoT*0.22+1)+2*Math.sin(demoT*0.9);
+    T.y=wrap360(T.y+T.r*0.09*dt*10);
+    syncSliders();
+  }
+  if(mode==='sensor'&&raw){
+    T.p=clamp(raw.b-zero.b,-90,90);
+    T.r=wrap180(raw.g-zero.g);
+    T.y=wrap360(zero.a-raw.a);
+    syncSliders();
+  }
+  const k=1-Math.exp(-dt*(mode==='manual'?14:8));
+  S.p+=(T.p-S.p)*k;
+  S.r+=angDiff(T.r,S.r)*k;S.r=wrap180(S.r);
+  S.y+=angDiff(T.y,S.y)*k;S.y=wrap360(S.y);
+  if(W)draw();
+  readouts();
+  requestAnimationFrame(loop);
+}
+
+function setMode(m,text,warn){
+  mode=m;
+  $('bPlane').classList.toggle('on',m==='plane');
+  $('bSens').classList.toggle('on',m==='sensor');
+  $('bDemo').classList.toggle('on',m==='demo');
+  const el=$('msg');el.textContent=text;el.classList.toggle('warn',!!warn);
+}
+
+// sliders
+for(const [id,key] of [['sP','p'],['sR','r'],['sY','y']]){
+  $(id).addEventListener('input',e=>{
+    if(mode!=='manual')setMode('manual','Manual mode.');
+    T[key]=+e.target.value;syncSliders();
+  });
+}
+
+// drag on the display: sideways = roll, up/down = pitch
+let drag=null;
+cv.addEventListener('pointerdown',e=>{
+  if(mode!=='manual')setMode('manual','Manual mode. Drag sideways to roll, up and down to pitch.');
+  drag={x:e.clientX,y:e.clientY,p:T.p,r:T.r};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  T.r=wrap180(drag.r+(e.clientX-drag.x)*0.4);
+  T.p=clamp(drag.p+(e.clientY-drag.y)*-0.25,-90,90);
+  syncSliders();
+});
+const endDrag=()=>{drag=null;cv.style.cursor='grab'};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
+
+// phone tilt
+let gotEvent=false;
+function onOri(e){
+  if(e.beta==null)return;
+  const first=!gotEvent;gotEvent=true;
+  raw={b:e.beta,g:e.gamma,a:e.webkitCompassHeading!=null?-e.webkitCompassHeading:(e.alpha||0)};
+  if(first){zero={...raw};setMode('sensor','Phone tilt on. Hold at reading angle and tap Set level to re-zero.');}
+}
+$('bSens').addEventListener('click',async()=>{
+  if(mode==='sensor'){setMode('manual','Manual mode.');return;}
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      const r=await DeviceOrientationEvent.requestPermission();
+      if(r!=='granted')throw new Error('denied');
+    }
+    window.addEventListener('deviceorientation',onOri);
+    setMode('manual','Waiting for motion sensors…');
+    setTimeout(()=>{if(!gotEvent)setMode('manual','No sensor data. This browser may block motion sensors. Use drag or sliders.',true);},1500);
+  }catch(err){
+    setMode('manual','Motion sensors are blocked here. Use drag or sliders.',true);
+  }
+});
+// plane mode: integrate gyro rates (body axes: p roll, q pitch, r yaw)
+let gotMotion=false,lastM=0;
+const RAD=Math.PI/180,DEAD=0.15;
+function onMotion(e){
+  const rr=e.rotationRate;
+  if(!rr||rr.beta==null)return;
+  gotMotion=true;
+  const now=performance.now();
+  const dt=lastM?Math.min(0.1,(now-lastM)/1000):0;lastM=now;
+  if(mode!=='plane'||!dt)return;
+  const dz=v=>Math.abs(v)<DEAD?0:v;
+  const p=dz(rr.gamma),q=dz(rr.beta),r=-dz(rr.alpha);   // deg/s, phone flat, top to nose
+  const phi=T.r*RAD,th=clamp(T.p,-89,89)*RAD;
+  const sp=Math.sin(phi),cp=Math.cos(phi),tt=Math.tan(th),ct=Math.cos(th);
+  T.r=wrap180(T.r+(p+(q*sp+r*cp)*tt)*dt);
+  T.p=clamp(T.p+(q*cp-r*sp)*dt,-90,90);
+  T.y=wrap360(T.y+((q*sp+r*cp)/ct)*dt);
+  syncSliders();
+}
+$('bPlane').addEventListener('click',async()=>{
+  if(mode==='plane'){setMode('manual','Manual mode.');return;}
+  try{
+    if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){
+      const r=await DeviceMotionEvent.requestPermission();
+      if(r!=='granted')throw new Error('denied');
+    }
+    window.addEventListener('devicemotion',onMotion);
+    T.p=0;T.r=0;lastM=0;syncSliders();
+    setMode('plane','Plane mode: phone flat, top to the nose. Tap Set level when flying straight.');
+    setTimeout(()=>{if(!gotMotion){setMode('manual','No gyro data. This browser may block motion sensors. Try Safari.',true);}},1500);
+  }catch(err){
+    setMode('manual','Gyro is blocked here. Allow Motion & Orientation access and reload.',true);
+  }
+});
+
+$('bZero').addEventListener('click',()=>{
+  if(mode==='plane'){T.p=0;T.r=0;syncSliders();setMode('plane','Level set. Heading kept.');return;}
+  if(raw){zero={...raw};setMode('sensor','Level set.');}
+  else{T.p=0;T.r=0;syncSliders();}
+});
+$('bDemo').addEventListener('click',()=>{
+  if(mode==='demo'){setMode('manual','Manual mode.');return;}
+  setMode('demo','Demo flight: gentle turns and climbs.');
+});
+$('bReset').addEventListener('click',()=>{
+  setMode('manual','Manual mode.');T.p=0;T.r=0;T.y=0;syncSliders();
+});
+
+size();syncSliders();
+if(document.fonts)document.fonts.ready.then(()=>{});
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

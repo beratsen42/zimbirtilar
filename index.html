@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berat'ın zımbırtıları</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f4ef;--card:#fff;--edge:#e2ded5;--ink:#1d1d1b;--dim:#6b6860;--acc:#d4572a}
+@media (prefers-color-scheme:dark){:root{--bg:#121212;--card:#1c1c1c;--edge:#2e2e2e;--ink:#ecebe7;--dim:#9a978f;--acc:#ff7a4a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:40px max(5vw,16px) 60px}
+h1{font-size:32px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--dim);margin:0 0 28px}
+h2{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:28px 0 10px;font-weight:600}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+a.card{display:flex;gap:14px;align-items:center;padding:14px 16px;min-height:64px;background:var(--card);border:1px solid var(--edge);border-radius:14px;color:inherit;text-decoration:none}
+a.card:hover{border-color:var(--acc)}
+a.card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ico{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-size:22px;background:var(--bg)}
+.t{font-weight:600;display:block}
+.d{color:var(--dim);font-size:15px;display:block}
+.ext{margin-left:auto;color:var(--dim);font-size:14px}
+footer{margin-top:40px;color:var(--dim);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Berat'ın zımbırtıları</h1>
+<p class="sub">Arada yaptığım küçük araçlar. Hepsi tarayıcıda çalışır.</p>
+
+<h2>Burada</h2>
+<ul>
+  <li><a class="card" href="attitude/">
+    <span class="ico" aria-hidden="true">✈️</span>
+    <span><span class="t">Attitude indicator</span><span class="d">Uçak yapay ufku. Telefon jiroskobuyla pitch, roll, heading.</span></span>
+  </a></li>
+</ul>
+
+<h2>Ayrı repolar</h2>
+<ul>
+  <li><a class="card" href="https://beratsen42.github.io/pedDose/">
+    <span class="ico" aria-hidden="true">🧒</span>
+    <span><span class="t">PedDose</span><span class="d">Pediatrik acil için kiloya göre ilaç dozu ve Broselow.</span></span>
+    <span class="ext" aria-hidden="true">↗</span>
+  </a></li>
+  <li><a class="card" href="https://beratsen42.github.io/InfCalc/">
+    <span class="ico" aria-hidden="true">💧</span>
+    <span><span class="t">İnfüzyon hızı hesaplayıcı</span><span class="d">İlaç infüzyon hızı hesaplar.</span></span>
+    <span class="ext" aria-hidden="true">↗</span>
+  </a></li>
+  <li><a class="card" href="https://beratsen42.github.io/dicom-viewer/">
+    <span class="ico" aria-hidden="true">🩻</span>
+    <span><span class="t">DICOM görüntüleyici</span><span class="d">iPhone için DICOM görüntüleyici. Çevrimdışı çalışır.</span></span>
+    <span class="ext" aria-hidden="true">↗</span>
+  </a></li>
+</ul>
+
+<footer>Kaynak: <a href="https://github.com/beratsen42/zimbirtilar" style="color:inherit">github.com/beratsen42/zimbirtilar</a></footer>
+</main>
+</body>
+</html>
