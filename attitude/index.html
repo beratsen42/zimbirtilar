@@ -268,11 +268,11 @@ cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',end
 //   screen normal (device z) up  = cos(beta)cos(gamma)  \ roll = bank of the
 //   right edge (device x) up     = -cos(beta)sin(gamma) /  right wing about the nose
 //   nose east/north = (-cos(beta)sin(alpha), cos(beta)cos(alpha)) -> heading
-let gotEvent=false,absSeen=false;
+let gotEvent=false,absSeen=false,oriOn=false,wantSensor=false,oriMsg='';
 function onOri(e,isAbs){
   if(e.beta==null)return;
   if(isAbs)absSeen=true;else if(absSeen)return;   // Android: prefer the absolute stream
-  const first=!gotEvent;gotEvent=true;
+  gotEvent=true;
   const b=e.beta*RAD,g=(e.gamma||0)*RAD,a=(e.alpha||0)*RAD;
   const cb=Math.cos(b);
   const p=Math.asin(clamp(Math.sin(b),-1,1))/RAD;
@@ -281,7 +281,8 @@ function onOri(e,isAbs){
   if(e.webkitCompassHeading!=null&&e.webkitCompassHeading>=0)h=e.webkitCompassHeading;   // iOS
   else{h=wrap360(Math.atan2(-cb*Math.sin(a),cb*Math.cos(a))/RAD);magnetic=isAbs||e.absolute===true;}
   raw={p,r,h};
-  if(first)setMode('sensor',magnetic?'Phone tilt on. Absolute angles. Flat, screen up, is level.':'Phone tilt on. Absolute pitch and roll. Heading is relative on this device.');
+  oriMsg=magnetic?'Phone tilt on. Absolute angles. Flat, screen up, is level.':'Phone tilt on. Absolute pitch and roll. Heading is relative on this device.';
+  if(wantSensor){wantSensor=false;setMode('sensor',oriMsg);}
 }
 $('bSens').addEventListener('click',async()=>{
   if(mode==='sensor'){setMode('manual','Manual mode.');return;}
@@ -290,16 +291,21 @@ $('bSens').addEventListener('click',async()=>{
       const r=await DeviceOrientationEvent.requestPermission();
       if(r!=='granted')throw new Error('denied');
     }
-    window.addEventListener('deviceorientationabsolute',e=>onOri(e,true));
-    window.addEventListener('deviceorientation',e=>onOri(e,false));
+    if(!oriOn){
+      oriOn=true;
+      window.addEventListener('deviceorientationabsolute',e=>onOri(e,true));
+      window.addEventListener('deviceorientation',e=>onOri(e,false));
+    }
+    if(gotEvent){setMode('sensor',oriMsg);return;}   // sensors already running: switch at once
+    wantSensor=true;
     setMode('manual','Waiting for motion sensors…');
-    setTimeout(()=>{if(!gotEvent)setMode('manual','No sensor data. This browser may block motion sensors. Use drag or sliders.',true);},1500);
+    setTimeout(()=>{if(wantSensor&&!gotEvent){wantSensor=false;setMode('manual','No sensor data. This browser may block motion sensors. Use drag or sliders.',true);}},1500);
   }catch(err){
     setMode('manual','Motion sensors are blocked here. Use drag or sliders.',true);
   }
 });
 // plane mode: integrate gyro rates (body axes: p roll, q pitch, r yaw)
-let gotMotion=false,lastM=0;
+let gotMotion=false,lastM=0,motionOn=false;
 const RAD=Math.PI/180,DEAD=0.15;
 function onMotion(e){
   const rr=e.rotationRate;
@@ -324,10 +330,10 @@ $('bPlane').addEventListener('click',async()=>{
       const r=await DeviceMotionEvent.requestPermission();
       if(r!=='granted')throw new Error('denied');
     }
-    window.addEventListener('devicemotion',onMotion);
+    if(!motionOn){motionOn=true;window.addEventListener('devicemotion',onMotion);}
     T.p=0;T.r=0;lastM=0;syncSliders();
     setMode('plane','Plane mode: phone flat, top to the nose. Tap Set level when flying straight.');
-    setTimeout(()=>{if(!gotMotion){setMode('manual','No gyro data. This browser may block motion sensors. Try Safari.',true);}},1500);
+    setTimeout(()=>{if(!gotMotion&&mode==='plane'){setMode('manual','No gyro data. This browser may block motion sensors. Try Safari.',true);}},1500);
   }catch(err){
     setMode('manual','Gyro is blocked here. Allow Motion & Orientation access and reload.',true);
   }
