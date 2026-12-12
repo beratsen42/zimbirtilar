@@ -74,7 +74,7 @@ summary{cursor:pointer;color:var(--ink);min-height:44px;display:flex;align-items
 <p>Pitch: ladder lines every 2.5°, numbers every 10°. Roll: the magenta pointer on the top arc shows bank, with marks at 10, 20, 30, 45 and 60°. Yaw: the tape on top shows heading in degrees.</p>
 <p>Plane mode: lay the phone flat on the tray table, top toward the nose. Tap Plane mode, then Set level while the plane flies straight and level. It reads the gyroscope, like a real attitude indicator, so it shows true banks and climbs. Gyros drift a few degrees per minute. Tap Set level again when the plane is level. Heading is relative to where you started, not magnetic north.</p>
 <p>Why not tilt mode in flight? In a smooth banked turn, gravity plus turning force still feels straight down to the phone. Tilt mode shows level. Takeoff acceleration also looks like a steep climb. Pilots get the same illusions without instruments.</p>
-<p>Phone tilt: hold the phone at a normal reading angle, tap Set level, then tilt. Top away is nose down. Right edge down is right bank. Turning your body changes heading.</p>
+<p>Phone tilt: works like the iPhone Measure level. Angles are absolute, measured against gravity. Phone flat, screen up, is level. Top edge is the nose: lift it for nose up. Right edge down is right bank. Heading is magnetic, so keep the phone away from magnets and metal. Set level does nothing in this mode.</p>
 </details>
 </main>
 
@@ -84,7 +84,7 @@ const cv=document.getElementById('pfd'),ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
 const S={p:0,r:0,y:0};          // shown state
 const T={p:0,r:0,y:0};          // target state
-let mode='manual',zero={b:0,g:0,a:0},raw=null,demoT=0,W=0,H=0,dpr=1;
+let mode='manual',raw=null,demoT=0,W=0,H=0,dpr=1;
 
 const wrap360=a=>((a%360)+360)%360;
 const wrap180=a=>{a=wrap360(a);return a>180?a-360:a};
@@ -196,8 +196,9 @@ function draw(){
 }
 
 function readouts(){
-  $('rP').textContent=(S.p>=0?'+':'')+S.p.toFixed(1)+'°';
-  $('rR').textContent=(S.r>0?'R ':S.r<0?'L ':'')+Math.abs(S.r).toFixed(1)+'°';
+  const P=Math.abs(S.p)<0.05?0:S.p,Rl=Math.abs(S.r)<0.05?0:S.r;
+  $('rP').textContent=(P>=0?'+':'')+P.toFixed(1)+'°';
+  $('rR').textContent=(Rl>0?'R ':Rl<0?'L ':'')+Math.abs(Rl).toFixed(1)+'°';
   $('rY').textContent=String(Math.round(wrap360(S.y))%360).padStart(3,'0')+'°';
 }
 function syncSliders(){
@@ -217,9 +218,7 @@ function loop(now){
     syncSliders();
   }
   if(mode==='sensor'&&raw){
-    T.p=clamp(raw.b-zero.b,-90,90);
-    T.r=wrap180(raw.g-zero.g);
-    T.y=wrap360(zero.a-raw.a);
+    T.p=raw.p;T.r=raw.r;T.y=raw.h;
     syncSliders();
   }
   const k=1-Math.exp(-dt*(mode==='manual'?14:8));
@@ -263,12 +262,26 @@ const endDrag=()=>{drag=null;cv.style.cursor='grab'};
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 
 // phone tilt
-let gotEvent=false;
-function onOri(e){
+// Absolute attitude. Frame: phone flat, screen up = level; top edge = nose.
+// Device-to-earth rotation (W3C, Z-X'-Y'' alpha/beta/gamma). Only the columns we need:
+//   nose (device y) up-component = sin(beta)            -> pitch
+//   screen normal (device z) up  = cos(beta)cos(gamma)  \ roll = bank of the
+//   right edge (device x) up     = -cos(beta)sin(gamma) /  right wing about the nose
+//   nose east/north = (-cos(beta)sin(alpha), cos(beta)cos(alpha)) -> heading
+let gotEvent=false,absSeen=false;
+function onOri(e,isAbs){
   if(e.beta==null)return;
+  if(isAbs)absSeen=true;else if(absSeen)return;   // Android: prefer the absolute stream
   const first=!gotEvent;gotEvent=true;
-  raw={b:e.beta,g:e.gamma,a:e.webkitCompassHeading!=null?-e.webkitCompassHeading:(e.alpha||0)};
-  if(first){zero={...raw};setMode('sensor','Phone tilt on. Hold at reading angle and tap Set level to re-zero.');}
+  const b=e.beta*RAD,g=(e.gamma||0)*RAD,a=(e.alpha||0)*RAD;
+  const cb=Math.cos(b);
+  const p=Math.asin(clamp(Math.sin(b),-1,1))/RAD;
+  const r=(Math.abs(cb)<1e-6)?(raw?raw.r:0):Math.atan2(cb*Math.sin(g),cb*Math.cos(g))/RAD;
+  let h,magnetic=true;
+  if(e.webkitCompassHeading!=null&&e.webkitCompassHeading>=0)h=e.webkitCompassHeading;   // iOS
+  else{h=wrap360(Math.atan2(-cb*Math.sin(a),cb*Math.cos(a))/RAD);magnetic=isAbs||e.absolute===true;}
+  raw={p,r,h};
+  if(first)setMode('sensor',magnetic?'Phone tilt on. Absolute angles. Flat, screen up, is level.':'Phone tilt on. Absolute pitch and roll. Heading is relative on this device.');
 }
 $('bSens').addEventListener('click',async()=>{
   if(mode==='sensor'){setMode('manual','Manual mode.');return;}
@@ -277,7 +290,8 @@ $('bSens').addEventListener('click',async()=>{
       const r=await DeviceOrientationEvent.requestPermission();
       if(r!=='granted')throw new Error('denied');
     }
-    window.addEventListener('deviceorientation',onOri);
+    window.addEventListener('deviceorientationabsolute',e=>onOri(e,true));
+    window.addEventListener('deviceorientation',e=>onOri(e,false));
     setMode('manual','Waiting for motion sensors…');
     setTimeout(()=>{if(!gotEvent)setMode('manual','No sensor data. This browser may block motion sensors. Use drag or sliders.',true);},1500);
   }catch(err){
@@ -321,8 +335,8 @@ $('bPlane').addEventListener('click',async()=>{
 
 $('bZero').addEventListener('click',()=>{
   if(mode==='plane'){T.p=0;T.r=0;syncSliders();setMode('plane','Level set. Heading kept.');return;}
-  if(raw){zero={...raw};setMode('sensor','Level set.');}
-  else{T.p=0;T.r=0;syncSliders();}
+  if(mode==='sensor'){setMode('sensor','Tilt mode is absolute. Set level only works in Plane mode.');return;}
+  T.p=0;T.r=0;syncSliders();
 });
 $('bDemo').addEventListener('click',()=>{
   if(mode==='demo'){setMode('manual','Manual mode.');return;}
